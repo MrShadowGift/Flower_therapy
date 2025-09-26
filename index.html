@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Интерактивные цветки с сердечком</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            min-height: 100vh;
+            color: #fff;
+            cursor: pointer;
+        }
+        
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="mainCanvas"></canvas>
+
+    <script>
+        // Инициализация канваса
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Настройки
+        const FLOWER_COUNT = 20;
+        let flowers = [];
+        let flowersVisible = true;
+        let densityMode = 1; // 0 - низкая, 1 - средняя, 2 - высокая
+        
+        // Установка размеров канваса
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            updateFlowerPositions();
+        }
+        
+        // Инициализация цветков
+        function initFlowers() {
+            flowers = [];
+            
+            for (let i = 0; i < FLOWER_COUNT; i++) {
+                flowers.push({
+                    x: 0,
+                    y: 0,
+                    size: 0.8 + Math.random() * 0.4,
+                    speed: 0.3 + Math.random() * 0.7,
+                    color: Math.random() * 360,
+                    timeOffset: Math.random() * 1000,
+                    rotation: Math.random() * Math.PI * 2,
+                    rotationSpeed: (Math.random() - 0.5) * 0.02,
+                    pulseSpeed: 0.5 + Math.random() * 1,
+                    petals: 6 + Math.floor(Math.random() * 6),
+                    driftX: (Math.random() - 0.5) * 0.3,
+                    driftY: (Math.random() - 0.5) * 0.3
+                });
+            }
+            
+            updateFlowerPositions();
+        }
+        
+        // Обновление позиций цветков в зависимости от плотности
+        function updateFlowerPositions() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            
+            // Определяем радиус распределения в зависимости от плотности
+            let radius;
+            switch(densityMode) {
+                case 0: // Низкая плотность - широкое распределение
+                    radius = Math.min(canvas.width, canvas.height) * 0.7;
+                    break;
+                case 1: // Средняя плотность
+                    radius = Math.min(canvas.width, canvas.height) * 0.4;
+                    break;
+                case 2: // Высокая плотность - узкое распределение
+                    radius = Math.min(canvas.width, canvas.height) * 0.2;
+                    break;
+            }
+            
+            // Распределяем цветки по кругу с заданным радиусом
+            for (let i = 0; i < flowers.length; i++) {
+                const angle = (i / flowers.length) * Math.PI * 2;
+                const distance = radius * (0.7 + Math.random() * 0.3); // Небольшая случайность в расстоянии
+                
+                flowers[i].x = centerX + Math.cos(angle) * distance;
+                flowers[i].y = centerY + Math.sin(angle) * distance;
+            }
+        }
+        
+        // Функция изменения плотности
+        function changeDensity() {
+            densityMode = (densityMode + 1) % 3; // Циклически меняем режим плотности
+            updateFlowerPositions();
+        }
+        
+        // Функция рисования сердечка
+        function drawHeart(time) {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const size = 40 + Math.sin(time * 0.005) * 10; // Пульсирующий размер
+            const pulse = Math.sin(time * 0.003) * 0.3 + 0.7; // Пульсация прозрачности
+            
+            ctx.save();
+            
+            // Рисуем сердечко с помощью кривых Безье
+            ctx.beginPath();
+            const topCurveHeight = size * 0.3;
+            ctx.moveTo(centerX, centerY + size/3);
+            
+            // Верхняя левая кривая
+            ctx.bezierCurveTo(
+                centerX - size/2, centerY - size/2, 
+                centerX - size, centerY + topCurveHeight,
+                centerX, centerY + size
+            );
+            
+            // Верхняя правая кривая
+            ctx.bezierCurveTo(
+                centerX + size, centerY + topCurveHeight,
+                centerX + size/2, centerY - size/2,
+                centerX, centerY + size/3
+            );
+            
+            // Градиент для сердечка
+            const gradient = ctx.createRadialGradient(
+                centerX, centerY, 0,
+                centerX, centerY, size
+            );
+            gradient.addColorStop(0, `hsla(340, 100%, 70%, ${0.8 * pulse})`);
+            gradient.addColorStop(1, `hsla(340, 100%, 50%, ${0.6 * pulse})`);
+            
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            
+            // Свечение вокруг сердечка
+            ctx.shadowColor = 'hsla(340, 100%, 60%, 0.7)';
+            ctx.shadowBlur = 20;
+            ctx.strokeStyle = `hsla(340, 100%, 70%, ${0.4 * pulse})`;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Сброс тени
+            ctx.shadowColor = 'transparent';
+            
+            ctx.restore();
+        }
+        
+        // Функция рисования цветка
+        function drawFlower(flower, time) {
+            const centerX = flower.x;
+            const centerY = flower.y;
+            const pulse = Math.sin(time * 0.001 * flower.pulseSpeed + flower.timeOffset) * 0.3 + 0.9;
+            const size = flower.size * pulse;
+            
+            // Рисуем лепестки
+            for (let i = 0; i < flower.petals; i++) {
+                const angle = (i / flower.petals) * Math.PI * 2 + flower.rotation;
+                const petalLength = 40 * size;
+                const petalWidth = 20 * size;
+                
+                // Внутренняя точка лепестка
+                const innerRadius = 15 * size;
+                const innerX = centerX + Math.cos(angle) * innerRadius;
+                const innerY = centerY + Math.sin(angle) * innerRadius;
+                
+                // Внешняя точка лепестка
+                const outerX = centerX + Math.cos(angle) * (innerRadius + petalLength);
+                const outerY = centerY + Math.sin(angle) * (innerRadius + petalLength);
+                
+                // Контрольные точки для кривой Безье
+                const controlAngle1 = angle - Math.PI / flower.petals;
+                const controlAngle2 = angle + Math.PI / flower.petals;
+                
+                const control1X = centerX + Math.cos(controlAngle1) * (innerRadius + petalWidth);
+                const control1Y = centerY + Math.sin(controlAngle1) * (innerRadius + petalWidth);
+                
+                const control2X = centerX + Math.cos(controlAngle2) * (innerRadius + petalWidth);
+                const control2Y = centerY + Math.sin(controlAngle2) * (innerRadius + petalWidth);
+                
+                // Рисуем лепесток
+                ctx.beginPath();
+                ctx.moveTo(innerX, innerY);
+                ctx.bezierCurveTo(control1X, control1Y, outerX, outerY, innerX, innerY);
+                ctx.bezierCurveTo(control2X, control2Y, outerX, outerY, innerX, innerY);
+                ctx.closePath();
+                
+                // Градиент для лепестка
+                const gradient = ctx.createRadialGradient(
+                    centerX, centerY, innerRadius,
+                    centerX, centerY, innerRadius + petalLength
+                );
+                
+                const hue = (flower.color + time * 0.01) % 360;
+                gradient.addColorStop(0, `hsla(${hue}, 100%, 70%, 0.9)`);
+                gradient.addColorStop(1, `hsla(${hue}, 80%, 50%, 0.5)`);
+                
+                ctx.fillStyle = gradient;
+                ctx.fill();
+                
+                // Свечение вокруг лепестка
+                ctx.shadowColor = `hsla(${hue}, 100%, 60%, 0.7)`;
+                ctx.shadowBlur = 15 * size;
+                ctx.strokeStyle = `hsla(${hue}, 100%, 70%, 0.3)`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+            
+            // Рисуем центр цветка
+            ctx.beginPath();
+            const centerRadius = 12 * size;
+            ctx.arc(centerX, centerY, centerRadius, 0, Math.PI * 2);
+            
+            const centerGradient = ctx.createRadialGradient(
+                centerX, centerY, 0,
+                centerX, centerY, centerRadius
+            );
+            
+            const centerHue = (flower.color + 30 + time * 0.02) % 360;
+            centerGradient.addColorStop(0, `hsla(${centerHue}, 100%, 80%, 1)`);
+            centerGradient.addColorStop(1, `hsla(${centerHue}, 100%, 50%, 0.7)`);
+            
+            ctx.fillStyle = centerGradient;
+            ctx.fill();
+            
+            // Сброс тени
+            ctx.shadowColor = 'transparent';
+        }
+        
+        // Анимация
+        function animate() {
+            // Очистка канваса
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const time = Date.now();
+            
+            // Рисуем все цветки, если они видны
+            if (flowersVisible) {
+                for (let i = 0; i < flowers.length; i++) {
+                    const flower = flowers[i];
+                    
+                    // Обновляем позицию для дрейфа (но ограничиваем движение в зависимости от плотности)
+                    let maxDrift;
+                    switch(densityMode) {
+                        case 0: // Низкая плотность - больше свободы движения
+                            maxDrift = 2;
+                            break;
+                        case 1: // Средняя плотность
+                            maxDrift = 1;
+                            break;
+                        case 2: // Высокая плотность - меньше движения
+                            maxDrift = 0.5;
+                            break;
+                    }
+                    
+                    flower.x += flower.driftX * maxDrift;
+                    flower.y += flower.driftY * maxDrift;
+                    
+                    // Обновляем вращение
+                    flower.rotation += flower.rotationSpeed;
+                    
+                    // Если цветок ушел за границы, возвращаем его с другой стороны
+                    if (flower.x < -50) flower.x = canvas.width + 50;
+                    if (flower.x > canvas.width + 50) flower.x = -50;
+                    if (flower.y < -50) flower.y = canvas.height + 50;
+                    if (flower.y > canvas.height + 50) flower.y = -50;
+                    
+                    drawFlower(flower, time);
+                }
+                
+                // Если высокая плотность, рисуем сердечко в центре
+                if (densityMode === 2) {
+                    drawHeart(time);
+                }
+            }
+            
+            requestAnimationFrame(animate);
+        }
+        
+        // Обработчик клика по экрану
+        document.body.addEventListener('click', changeDensity);
+        
+        // Запуск анимации
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        initFlowers();
+        animate();
+    </script>
+</body>
+</html>
